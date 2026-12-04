@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - codex/resume-release-sync-195
-    paths:
-      - .github/workflows/sync_releases.yml
 
 concurrency:
   group: sync-releases
