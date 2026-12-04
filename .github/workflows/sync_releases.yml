@@ -1,9 +1,9 @@
 name: Pure API Sync Releases
 
 on:
-  push:
-    branches:
-      - codex/resume-release-sync-195
+  schedule:
+    - cron: '17 0,12 * * *' # 北京时间 08:17 和 20:17，避开整点调度高峰
+  workflow_dispatch:      # 支持手动运行
 
 concurrency:
   group: sync-releases
@@ -11,7 +11,6 @@ concurrency:
 
 jobs:
   api-sync:
-    if: github.event.head_commit.message == 'Resume synchronization after run 195'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -21,8 +20,8 @@ jobs:
         id: sync
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          # Publish the recovered releases from the default branch.
-          SYNC_TARGET_BRANCH: ${{ github.event.repository.default_branch }}
+          # Schedule uses the default branch; workflow_dispatch uses the selected branch.
+          SYNC_TARGET_BRANCH: ${{ github.ref_name }}
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
           RELEASE_TOKEN: ${{ github.token }}
         with:
@@ -267,6 +266,22 @@ jobs:
             core.setOutput("synced", String(syncedTags.length > 0));
             core.setOutput("summary", syncedTags.join(", "));
             core.setOutput("skipped_drafts", skippedDraftTags.join(", "));
+
+      - name: Send sync notification email
+        if: steps.sync.outputs.synced == 'true'
+        uses: dawidd6/action-send-mail@v9
+        with:
+          server_address: smtp.qq.com
+          server_port: 465
+          secure: true
+          username: 317718961@qq.com
+          password: ${{ secrets.QQ_SMTP_AUTH_CODE }}
+          subject: ${{ github.event.repository.name }} Releases 同步完成
+          to: any@phone.eu.org
+          from: 317718961@qq.com
+          body: |
+            ${{ github.event.repository.name }} Releases 同步已完成。
+            本次同步版本：${{ steps.sync.outputs.summary }}
 
       - name: Report skipped manual drafts
         if: steps.sync.outputs.skipped_drafts != ''
